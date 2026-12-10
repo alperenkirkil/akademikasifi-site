@@ -40,8 +40,77 @@ if (!window._flutter) {
 }
 _flutter.buildConfig = {"engineRevision":"5d531788691ec3404cac0cee66ead4007b177363","wasmHashes":{"chromium/canvaskit.wasm":"ba4024133403777f41c709b9e76e9f4bdb76c73d33adba8645527a59d815d824","webparagraph/canvaskit.wasm":"7a61c4ad71781875a80bbfc5ee6e49686dd190d629e0fe986d3ecc05ada58856","skwasm.wasm":"a957befea55cf597eeebcf3286f1b88f463f3ad8bfc13e55aa8f5d34cd2ade4d","skwasm_heavy.wasm":"781a14fc7e9cd387ee6df4a056f62af7e940c60cc42ce04571cc2e810042c588","wimp.wasm":"7474f6074c42c4be503c9059c9b5058e468a68a8917ac6c3607f0da4922f7e5a","canvaskit.wasm":"2898c0795cf4a694e86ee3445c7414c2503fbcb46967154762f50ebde988da04"},"builds":[{"compileTarget":"dart2js","renderer":"canvaskit","mainJsPath":"main.dart.js"},{}]};
 
-_flutter.loader.load({
-  serviceWorkerSettings: {
-    serviceWorkerVersion: "2336028646" /* Flutter's service worker is deprecated and will be removed in a future Flutter release. */
+
+// Akademi Kaşifi — sürümlü web dağıtımı (tools/web/version_build.sh, docs/OPERATIONS.md "Web uygulaması dağıtımı").
+// Düz `flutter build web` çıktısında AK_BUILD boş kalır ve uygulama her zamanki gibi yüklenir.
+// Dağıtım betiği AK_BUILD'e derleme kimliğini yazar ve main.dart.js ile assets/ klasörünü b/<kimlik>/ altına taşır:
+// her sürümün dosya adresi farklı olduğu için tarayıcı önbelleğindeki eski main.dart.js ya da eski simge yazı tipi
+// yeni sürümle karışamaz.
+(function () {
+  "use strict";
+  var AK_BUILD = "4a0c95b40a3b";
+  var base = AK_BUILD ? "b/" + AK_BUILD + "/" : null;
+  _flutter.loader.load({
+    config: base ? { entrypointBaseUrl: base, assetBase: base } : {},
+  });
+  if (!AK_BUILD) {
+    return;
   }
-});
+
+  // Sürüm denetimi: sayfa açık kalırken yeni sürüm yayımlanırsa küçük bir şerit gösterilir. Sayfa KENDİLİĞİNDEN
+  // yenilenmez (deneme sırasında öğrencinin ekranı değişmesin); öğrenci ya da öğretmen "Yenile"ye basar.
+  var shown = false;
+  function banner() {
+    if (shown) {
+      return;
+    }
+    shown = true;
+    var bar = document.createElement("div");
+    bar.setAttribute("role", "status");
+    bar.style.cssText =
+      "position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:2147483647;" +
+      "background:#1d2433;color:#fff;font:14px/1.4 system-ui,sans-serif;padding:10px 12px 10px 16px;" +
+      "border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center;";
+    var text = document.createElement("span");
+    text.textContent = "Uygulamanın yeni sürümü hazır.";
+    var reload = document.createElement("button");
+    reload.textContent = "Yenile";
+    reload.style.cssText =
+      "background:#fff;color:#1d2433;border:0;border-radius:6px;padding:6px 12px;font-weight:600;cursor:pointer;";
+    reload.onclick = function () {
+      location.reload();
+    };
+    var close = document.createElement("button");
+    close.textContent = "Sonra";
+    close.style.cssText = "background:transparent;color:#fff;border:0;padding:6px 4px;cursor:pointer;";
+    close.onclick = function () {
+      bar.remove();
+    };
+    bar.appendChild(text);
+    bar.appendChild(reload);
+    bar.appendChild(close);
+    document.body.appendChild(bar);
+  }
+  function check() {
+    if (shown || !navigator.onLine) {
+      return;
+    }
+    fetch("build-id.txt?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) {
+        return r.ok ? r.text() : "";
+      })
+      .then(function (id) {
+        id = (id || "").trim();
+        if (/^[0-9a-f]{7,40}$/.test(id) && id !== AK_BUILD) {
+          banner();
+        }
+      })
+      .catch(function () {});
+  }
+  setInterval(check, 10 * 60 * 1000);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") {
+      check();
+    }
+  });
+})();
