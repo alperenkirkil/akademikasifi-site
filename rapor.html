@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Haftalık rapor – Akademi Kaşifi</title>
+<title>Öğrenci raporu – Akademi Kaşifi</title>
 <link rel="icon" href="/favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
@@ -29,6 +29,10 @@
   .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:10px; background:#f4dcd8; color:var(--optik); margin-left:6px; }
   .note { margin-top:32px; font-size:13px; color:var(--muted); border-top:1px solid var(--line); padding-top:12px; }
   .err { color:var(--optik); }
+  .st { font-size:13px; font-weight:600; white-space:nowrap; }
+  .st-proficient { color:var(--green); } .st-developing { color:var(--amber); } .st-weak { color:var(--orange); }
+  .st-little_data, .st-no_data { color:var(--muted); }
+  .chips { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:14px; }
 </style>
 </head>
 <body>
@@ -60,6 +64,7 @@
     .catch(function () { fail("Bağlantı kurulamadı. İnternet bağlantınızı kontrol edin."); });
 
   function render(r) {
+    if (r.kind === "outcome") { renderOutcome(r); return; }
     m.textContent = "";
     m.appendChild(el("h1", null, (r.first_name || "Öğrenci") + " · Haftalık rapor"));
     m.appendChild(el("p", "muted", fmt(r.period_start) + " – " + fmt(r.period_end) + " · Bağlantı " + fmt(r.expires_at) + " tarihine kadar geçerli"));
@@ -107,6 +112,54 @@
 
     m.appendChild(el("p", "note", "Bu rapor puan değil, öğrenme çıktısı düzeyi gösterir. Sınıf sıralaması ve başka öğrencilere ait bilgi içermez. " +
       "Düzey, en az 5 cevaptan sonra gösterilir; daha azı \"yetersiz veri\" sayılır."));
+  }
+
+  // kind = "outcome": rehberin ya da okul yönetiminin paylaşmaya karar verdiği, paylaşım anında dondurulmuş
+  // kazanım raporu (göç 0047, outcome_report_v1). Yalnızca bu öğrencinin işlenmiş konulardaki sonuçları.
+  var STATUS = { proficient: "Başarılı", developing: "Gelişen", weak: "Zayıf", little_data: "Az veri", no_data: "Cevap yok" };
+  var SOURCES = { assignment: "Ödev", practice: "Günlük test", exam: "Deneme" };
+
+  function renderOutcome(r) {
+    m.textContent = "";
+    var label = r.outcome_label || "Kazanım";
+    m.appendChild(el("h1", null, (r.first_name || "Öğrenci") + " · " + label + " raporu"));
+    var period = (r.period_start || r.period_end)
+      ? (r.period_start ? fmt(r.period_start) : "…") + " – " + (r.period_end ? fmt(r.period_end) : "…")
+      : "Tüm zamanlar";
+    var src = (r.sources || []).map(function (x) { return SOURCES[x] || x; }).join(", ");
+    m.appendChild(el("p", "muted", period + (src ? " · Kaynak: " + src : "") +
+      (r.generated_at ? " · Hazırlanma " + fmt(r.generated_at) : "") +
+      (r.expires_at ? " · Bağlantı " + fmt(r.expires_at) + " tarihine kadar geçerli" : "")));
+
+    var sm = r.summary || {};
+    m.appendChild(el("h2", null, "Özet"));
+    var chips = el("div", "card chips");
+    ["proficient", "developing", "weak", "little_data", "no_data"].forEach(function (k) {
+      chips.appendChild(el("span", "st st-" + k, STATUS[k] + ": " + (sm[k] || 0)));
+    });
+    m.appendChild(chips);
+
+    var subs = r.subjects || [];
+    if (!subs.length) m.appendChild(el("p", "muted", "Bu raporda işlenmiş konuya ait " + label.toLowerCase() + " yok."));
+    subs.forEach(function (sub) {
+      m.appendChild(el("h2", null, sub.subject));
+      (sub.outcomes || []).forEach(function (o) {
+        var c = el("div", "card"), row = el("div", "row"), t = el("b", null, o.code);
+        if (!o.official) t.appendChild(el("span", "tag", "Taslak"));
+        row.appendChild(t);
+        var n = o.n || 0, ok = o.ok || 0;
+        var detail = n ? (" · " + ok + "/" + n + " doğru (%" + Math.round(100 * ok / n) + ")") : "";
+        row.appendChild(el("span", "st st-" + o.status, (STATUS[o.status] || o.status) + detail));
+        c.appendChild(row);
+        c.appendChild(el("div", "muted", o.text));
+        m.appendChild(c);
+      });
+    });
+
+    m.appendChild(el("p", "note", "Bu rapor puan değil, " + label.toLowerCase() + " bazında doğru oranı gösterir; paylaşıldığı anki " +
+      "durumu yansıtır ve sonradan güncellenmez. Yalnızca öğretmenin işlediği konular yer alır. Beş cevaptan azı \"az veri\" sayılır. " +
+      "Sınıf sıralaması, rehber notu ve başka öğrencilere ait bilgi içermez." +
+      (r.algorithm_version ? " Kural sürümü: " + r.algorithm_version + "." : "")));
   }
 })();
 </script>
