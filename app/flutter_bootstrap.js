@@ -48,7 +48,7 @@ _flutter.buildConfig = {"engineRevision":"5d531788691ec3404cac0cee66ead4007b1773
 // yeni sürümle karışamaz.
 (function () {
   "use strict";
-  var AK_BUILD = "98e6975690d8";
+  var AK_BUILD = "80799ed08deb";
   var base = AK_BUILD ? "b/" + AK_BUILD + "/" : null;
   _flutter.loader.load({
     config: base ? { entrypointBaseUrl: base, assetBase: base } : {},
